@@ -1,0 +1,59 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build site
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, shutil
+          token = os.environ.get("TG_TOKEN", "").strip()
+          if not token:
+              raise SystemExit("Secret TELEGRAM_BOT_TOKEN is not set")
+          src = pathlib.Path("index.html")
+          html = src.read_text(encoding="utf-8")
+          marker = "__TELEGRAM_BOT_TOKEN__"
+          if marker not in html:
+              raise SystemExit("Token placeholder not found in index.html")
+          out = pathlib.Path("_site")
+          if out.exists():
+              shutil.rmtree(out)
+          out.mkdir()
+          (out / "index.html").write_text(html.replace(marker, token), encoding="utf-8")
+          shutil.copytree("img", out / "img")
+          PY
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

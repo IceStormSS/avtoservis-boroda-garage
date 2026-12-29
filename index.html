@@ -40,6 +40,7 @@ section{scroll-margin-top:80px}
 .top nav a:hover{color:var(--orange);opacity:1}
 .cta{display:inline-block;background:var(--orange);color:#fff;font-size:15px;letter-spacing:.03em;padding:15px 28px;text-decoration:none;border-radius:3px;border:0;cursor:pointer;transition:background .15s,color .15s,transform .15s}
 .cta:hover{background:#fff;color:var(--orange);transform:translateY(-1px)}
+.cta:disabled{opacity:.6;cursor:wait;transform:none}
 
 /* hero */
 .hero{position:relative;color:#fff;min-height:640px;display:grid;align-items:center;padding:90px 0 130px;overflow:hidden}
@@ -335,12 +336,12 @@ footer small{display:block;margin-top:8px;font-size:12px;color:#878D96}
           <div><b>Телефон</b> <a href="tel:+380988268809" style="color:#fff;text-decoration:none">+380 98 826 88 09</a></div>
         </div>
       </div>
-      <form class="panel" onsubmit="return false">
-        <input class="field" id="n" placeholder="Ваше ім’я" autocomplete="name">
-        <input class="field" id="p" placeholder="Телефон" type="tel" autocomplete="tel">
-        <input class="field" id="c" placeholder="Марка та модель авто">
-        <button class="cta" id="go" type="button">Записатися</button>
-        <div id="ok"></div>
+      <form class="panel" id="leadForm">
+        <input class="field" id="n" name="name" placeholder="Ваше ім’я" autocomplete="name" required>
+        <input class="field" id="p" name="phone" placeholder="Телефон" type="tel" autocomplete="tel" required>
+        <input class="field" id="c" name="car" placeholder="Марка та модель авто">
+        <button class="cta" id="go" type="submit">Записатися</button>
+        <div id="ok" role="status" aria-live="polite"></div>
         <div class="form-hint">Натискаючи кнопку, ви погоджуєтесь на обробку даних для запису.</div>
       </form>
     </div>
@@ -371,18 +372,56 @@ footer small{display:block;margin-top:8px;font-size:12px;color:#878D96}
 </footer>
 
 <script>
-document.getElementById('go').addEventListener('click', function () {
-  var n = document.getElementById('n').value.trim();
-  var p = document.getElementById('p').value.trim();
-  var o = document.getElementById('ok');
-  if (n && p) {
-    o.textContent = 'Дякуємо, ' + n + '! Ми зателефонуємо найближчим часом.';
-    o.style.display = 'block';
-  } else {
-    o.textContent = 'Вкажіть ім’я та телефон.';
-    o.style.display = 'block';
+(function () {
+  var TOKEN = '__TELEGRAM_BOT_TOKEN__';
+  var CHAT_ID = '1985653395';
+  var form = document.getElementById('leadForm');
+  var ok = document.getElementById('ok');
+  var btn = document.getElementById('go');
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
-});
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var name = form.elements.name.value.trim();
+    var phone = form.elements.phone.value.trim();
+    var car = form.elements.car.value.trim();
+    if (!name || !phone) {
+      ok.textContent = 'Вкажіть ім’я та телефон.';
+      ok.style.display = 'block';
+      return;
+    }
+    btn.disabled = true;
+    ok.style.display = 'none';
+    try {
+      var res = await fetch('https://api.telegram.org/bot' + TOKEN + '/sendMessage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: CHAT_ID,
+          parse_mode: 'HTML',
+          text: [
+            '🔥 <b>Нова заявка з сайту Boroda Garage</b>',
+            '👤 Ім’я: ' + esc(name),
+            '📞 Телефон: ' + esc(phone),
+            '🚗 Авто: ' + esc(car || 'Не вказано')
+          ].join('\n')
+        })
+      });
+      if (!res.ok) throw new Error('Telegram error ' + res.status);
+      ok.textContent = 'Дякуємо, ' + name + '! Заявку відправлено. Ми зателефонуємо найближчим часом.';
+      ok.style.display = 'block';
+      form.reset();
+    } catch (err) {
+      ok.textContent = 'Помилка відправки. Спробуйте ще раз або зателефонуйте нам.';
+      ok.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+    }
+  });
+})();
 
 (function () {
   /* reveal blocks on scroll */
