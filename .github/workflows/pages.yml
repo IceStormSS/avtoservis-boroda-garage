@@ -25,26 +25,10 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build site
-        env:
-          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
-          python3 - <<'PY'
-          import os, pathlib, shutil
-          token = os.environ.get("TG_TOKEN", "").strip()
-          if not token:
-              raise SystemExit("Secret TELEGRAM_BOT_TOKEN is not set")
-          src = pathlib.Path("index.html")
-          html = src.read_text(encoding="utf-8")
-          marker = "__TELEGRAM_BOT_TOKEN__"
-          if marker not in html:
-              raise SystemExit("Token placeholder not found in index.html")
-          out = pathlib.Path("_site")
-          if out.exists():
-              shutil.rmtree(out)
-          out.mkdir()
-          (out / "index.html").write_text(html.replace(marker, token), encoding="utf-8")
-          shutil.copytree("img", out / "img")
-          PY
+          mkdir -p _site
+          cp index.html _site/
+          cp -r img _site/
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
